@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>나를 받아주오</title>
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+/* ── 서체: 시즌1과 동일 (SM3견출명조 웹폰트 파일) + Pretendard ── */
+@font-face {
+  font-family: 'SM3Gyeonchul';
+  src: url('fonts/sm3gyeonchul.woff2') format('woff2');
+  font-display: block;
+}
+
+:root { --red:#E3241B; --stroke:1.2px; }   /* 가사 획 두께 */
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; background:#fff; overflow:hidden; }
+img { user-select:none; -webkit-user-drag:none; }
+
+/* ── 로딩 인트로: 클릭 → 메인 ── */
+#intro { position:fixed; inset:0; z-index:100; background:#fff; cursor:pointer; transition:opacity .6s ease; }
+#intro img { width:100%; height:100%; object-fit:contain; }
+#intro.gone { opacity:0; pointer-events:none; }
+
+/* ── 대지 2880 × 1800 ── */
+#stage {
+  position:fixed; left:50%; top:50%;
+  width:2880px; height:1800px;
+  transform-origin:center center;
+  background:#fff; overflow:hidden; cursor:pointer;
+}
+#stage.done { cursor:default; }
+#shaker { position:absolute; inset:0; }
+/* 싸구려 커피 때와 같은 '탁!' 화면 흔들림 */
+#shaker.shake { animation:shake .18s linear 3; }
+@keyframes shake {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(-0.4%, 0.3%); }
+  50%  { transform: translate(0.3%, -0.3%); }
+  75%  { transform: translate(-0.2%, 0.2%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* 흰 배경 PNG → 곱하기로 겹치기 */
+.group { position:absolute; inset:0; mix-blend-mode:multiply; }
+.group img, .move { position:absolute; inset:0; width:100%; height:100%; }
+.group img { transition:opacity .25s ease; }
+.hide { opacity:0; }
+
+#title {
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; object-position:center;
+  mix-blend-mode:multiply; z-index:40; pointer-events:none;
+  opacity:0; transition:opacity .8s ease .3s;
+}
+#title.show { opacity:1; }
+
+/* ── 가사 전문: 브라우저 화면 맨 위 고정 · 빨강 · 아웃라인 ── */
+#lyrics {
+  position:fixed; left:14px; right:14px; top:12px;
+  font-family:'SM3Gyeonchul', serif; font-weight:normal;
+  font-size:13px; line-height:1.4; color:var(--red);
+  -webkit-text-stroke:var(--stroke) var(--red);   /* 모든 가사 같은 두께로 */
+  paint-order:stroke fill;
+  column-gap:2.2em; column-fill:auto;
+  z-index:30; pointer-events:none;
+  opacity:0; transition:opacity 1s ease .6s;
+}
+#lyrics.show { opacity:1; }
+#lyrics .line { white-space:nowrap; pointer-events:auto; cursor:pointer; width:max-content; }
+#lyrics .line:hover { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; }
+#lyrics .line.gap { height:1.4em; pointer-events:none; }
+#lyrics .line.jump { animation:jump .6s ease; }
+@keyframes jump { 0%{opacity:.2} 100%{opacity:1} }
+
+/* 특별한 말들: 더 두껍게 + 가사처럼 움직임 */
+#lyrics .key { display:inline-block; }
+#lyrics .goo  { animation:goo 1.6s ease-in-out infinite; transform-origin:50% 0; }      /* 찐득찐득 */
+@keyframes goo { 0%,100%{transform:scale(1,1)} 50%{transform:scale(1.04,1.22) translateY(1px)} }
+#lyrics .ah   { animation:ah .14s steps(2) infinite; }                                 /* 아, 아 */
+@keyframes ah { 0%{transform:translate(0,0)} 100%{transform:translate(.6px,-.6px)} }
+#lyrics .ada  { animation:ada .5s steps(4) infinite; }                                 /* 아, 아다다다다 */
+@keyframes ada { 0%{transform:translateX(0)} 25%{transform:translateX(1.5px)} 50%{transform:translateX(-1px)} 75%{transform:translateX(1px)} }
+#lyrics .sway { animation:swayW 1s ease-in-out infinite alternate; }                   /* 설레설레 */
+@keyframes swayW { from{transform:rotate(-3deg)} to{transform:rotate(3deg)} }
+#lyrics.shaking .sway { animation:lyricShake .25s ease-in-out 6; }
+@keyframes lyricShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+#lyrics .ask { display:inline-block; transition:opacity .5s ease; }
+#lyrics .ask.fade { opacity:0; }
+
+/* ── 인물 ── */
+.scale { position:absolute; inset:0; transform-origin:2880px 1800px; }
+#chorus { z-index:8; }
+#chorus .move { transform:translateX(-210px); }   /* 숫자 더 작게(-300 등) = 더 왼쪽 */
+#chorus img { transition:none; }
+#woman  { z-index:10; transition:opacity 2.4s ease; }
+#man    { z-index:12; }
+#woman.leave { opacity:0; }
+#woman.shake { animation:shake .5s ease-in-out 3; }
+@keyframes shake { 0%{transform:rotate(0)} 25%{transform:rotate(-2.4deg)} 75%{transform:rotate(2.4deg)} 100%{transform:rotate(0)} }
+#woman.giggle { animation:giggle .25s ease-in-out 6; }
+@keyframes giggle { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+#woman.flinch { animation:flinch .35s ease-out; }
+@keyframes flinch { 0%{transform:translateX(0)} 40%{transform:translateX(-14px)} 100%{transform:translateX(0)} }
+
+
+/* 여자 홍조: 질척일수록 점점 진하게 (JS가 진하기 조절) */
+.blush { position:absolute; border-radius:50%; pointer-events:none; opacity:0;
+         background:radial-gradient(closest-side, rgba(227,36,27,.85), rgba(227,36,27,.45) 55%, rgba(227,36,27,0)); }
+#faceRed { position:absolute; border-radius:50%; pointer-events:none; opacity:0;
+           background:radial-gradient(closest-side, rgba(227,36,27,.75), rgba(227,36,27,.35) 70%, rgba(227,36,27,0)); }
+
+/* ── 코러스 텍스트: 작게 · 빨강 · 아웃라인 ── */
+#sing {
+  position:absolute; left:530px; top:1535px; z-index:35; pointer-events:none;
+  font-family:'SM3Gyeonchul', serif; font-size:34px; color:var(--red);
+  -webkit-text-stroke:1.2px var(--red); paint-order:stroke fill; white-space:nowrap;
+}
+#sing span { display:inline-block; opacity:0; transform:translateY(14px); }
+#sing.on span { animation:singIn .35s ease-out forwards, singBob 1s ease-in-out infinite alternate; }
+#sing.out { transition:opacity .6s ease; opacity:0; }
+@keyframes singIn { to { opacity:1; transform:translateY(0); } }
+@keyframes singBob { from{ translate:0 0; } to{ translate:0 -5px; } }
+#sing .note { font-size:.8em; margin-right:.3em; }
+
+/* ── 사랑의 윤리 페이지 (lth.png → lth2.png) ──
+   싸구려 커피 '인위' 결과처럼: 예고 없이 쿵! 박히고 → 누르면 다음 장 → 누르면 스르르 메인으로
+   뒤에 반투명 흰 막 → 메인 화면이 은근히 비침 / 그림의 흰 배경은 '곱하기'로 사라짐 */
+#lesson, #lessonImg { position:fixed; inset:0; width:100%; height:100%; display:none; opacity:0; cursor:pointer; }
+#lesson    { z-index:200; background:rgba(255,255,255,.72); }   /* 반투명 정도: 0(투명) ~ 1(완전 흰색) */
+#lessonImg { z-index:201; object-fit:contain; mix-blend-mode:multiply; }
+.show { display:block !important; }
+#lesson.in, #lessonImg.in { opacity:1; transition:none; }
+#lessonImg.in { animation:bang .22s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes bang { from { transform:scale(1.08); } to { transform:scale(1); } }
+#lessonImg.in.swap { opacity:0; transition:opacity .4s ease; }
+#lessonImg.in.back { opacity:1; transition:opacity .4s ease; animation:none; }
+#lesson.out, #lessonImg.out { opacity:0; transition:opacity 1.4s ease; }
+/* 윤리 페이지가 떠 있는 동안엔 가사가 글씨를 가리지 않게 옅어짐 (싸구려 커피와 동일) */
+body.reading #lyrics { opacity:.12; pointer-events:none; }
+#lyrics.show { transition:opacity .8s ease; }
+</style>
+</head>
+<body>
+
+<div id="intro"><img src="intro.png" alt="나를 받아주오 — '아니'를 받아들이지 못하는 찌질한 사람의 고백"></div>
+
+<div id="stage">
+ <div id="shaker">
+  <img id="title" src="title.png" alt="나를 받아주오">
+
+  <div class="group" id="chorus">
+    <div class="move">
+      <img id="c1" src="C1.PNG" alt="">
+      <img id="c2" src="C2.PNG" alt="" class="hide">
+    </div>
+  </div>
+  <div id="sing"></div>
+
+  <div class="group" id="woman">
+   <div class="scale">
+    <div class="move" id="womanMove">
+      <img id="w_eww"   src="eww.PNG"   alt="">
+      <img id="w_no"    src="no.PNG"    alt="" class="hide">
+      <img id="w_laugh" src="laugh.PNG" alt="" class="hide">
+      <div id="faceRed"></div>
+      <div class="blush" id="blushL"></div>
+      <div class="blush" id="blushR"></div>
+    </div>
+   </div>
+  </div>
+
+  <div class="group" id="man">
+   <div class="scale">
+    <div class="move" id="manMove">
+      <img id="g1"        src="G1.PNG"      alt="">
+      <img id="g2"        src="G2.PNG"      alt="" class="hide">
+      <img id="m_shocked" src="shocked.PNG" alt="" class="hide">
+      <img id="m_crying"  src="crying.PNG"  alt="" class="hide">
+    </div>
+   </div>
+  </div>
+
+ </div>
+</div>
+
+<!-- 가사: 대지 밖, 브라우저 화면 맨 위에 고정 -->
+<div id="lyrics"></div>
+
+<!-- 사랑의 윤리 페이지 -->
+<div id="lesson"></div>
+<img id="lessonImg" alt="사랑의 윤리">
+
+<script>
+/* =====================================================================
+   1) 여기만 바꾸면 됨
+   ===================================================================== */
+const SONG = '나를 받아주오.mp4';   // 음원 파일명 (index.html과 같은 폴더)
+const LESSON_PAGES = ['lth.png', 'lth2.png'];   // 사랑의 윤리 페이지: 순서대로
+
+const LYRICS = `
+너를 만나고 돌아온 내 마음은 찐득찐득찐득찐득 나는 왜 니 앞에서 공연히 울먹였나 집에 돌아온 나의 마음은 찐득찐득찐득찐득 나는 왜 뭘 잘 했다고 공연히 울어댔나 이제는 기회가 없나, 아, 아 변명할 거리도 없나, 아, 아다다다다
+나를 받아주오 (내 마음 조각내놓고) 나를 받아주오 (내 마음 헤집어놓고) 나를 받아주오 (내 마음 바닥내놓고) 한 번만 눈을 딱 감고 나를 받아주시오
+나의 질문에 너의 고개는 설레설레설레설레 너는 왜 심지어는 눈물조차 안 흘리나 다시 물어도 너의 고개는 설레설레설레설레 너는 왜 그 상황에서 미친 듯이 웃어댔나 이제는 기회가 없나, 아, 아 변명할 거리도 없나, 아, 아다다다다
+나를 받아주오 (내 마음 조각내놓고) 나를 받아주오 (내 마음 헤집어놓고) 나를 받아주오 (내 마음 바닥내놓고) 한 번만 눈을 딱 감고 나를
+어제 소주를 잔뜩 마시고 나는 엉엉엉엉엉엉엉엉 도대체 나는 전화를 해서 무슨 말을 지껄였나 나아아아아, 아, 아 아아아아아아아, 아, 아다다다다 나를 받아주오 (내 마음 조각내놓고) 나를 받아주오 (내 마음 헤집어놓고) 나를 받아주오 (내 마음 바닥내놓고) 한 번만 눈을 딱 감고 나를 받아주시오
+`;
+
+// 가사 한 줄씩 노래 시작 시간(초) — 가사 누르면 여기로 이동. (위에서부터 순서대로, 빈 줄 제외)
+// 음원 분석으로 잡은 값. 어긋나면 노래 들으며 줄 시작마다 K → 콘솔(F12) 숫자로 교체
+const LINE_TIMES = [
+  7.5, 15.5, 23.5, 31.5, 39.5, 47.5,            // 1절
+  55.5, 63.5, 71.5, 79.5, 83.5,                 // 후렴 1
+  93.5, 101.5, 109.5, 117.5, 125.5, 133.5,      // 2절
+  141.5, 149.5, 157.5, 165.5,                   // 후렴 2
+  172.5, 180.5, 188.5,                          // 3절
+  203.5, 211.5, 219.5, 227.5, 231.5             // 마지막 후렴
+];
+
+const LYRIC_MAX = 18;          // 가사 최대 글씨 크기(px) — 시즌1과 동일
+const LYRIC_LH = 1.4;          // 가사 행간
+const LYRIC_AREA = 0.24;       // 가사가 차지할 화면 높이 비율
+const PEOPLE_SCALE = 0.8;      // 인물 크기
+
+// 코러스 (괄호 안 가사)가 나오는 시간(초)
+const CHORUS_TIMES = [57.5, 65.5, 73.5,  143.5, 151.5, 159.5,  205.5, 213.5, 221.5];
+const CHORUS_HOLD = 3.2;
+
+const BPM = 120;
+const ASK_ADD = 0.1;           // 한 번 조를 때 그녀 얼굴이 빨개지는 양 (0.1 → 약 10번이면 끝)
+const ASK_DECAY = 0.04;        // 가만히 있으면 1초에 식는 양
+const SHAKE_FROM = 0.65;       // 이만큼 빨개지면 화면이 떨리기 시작
+const LET_GO_SEC = 6;          // 울기 시작한 뒤, 몇 초 동안 안 조르면 '받아들이기'
+
+/* =====================================================================
+   2) 동작 코드
+   ---------------------------------------------------------------------
+   클릭 = 조르기(받아주오). 그녀 표정이 바뀌고, 남자도 따라 반응.
+     그녀 설레설레(no)    → 남자 깜짝(shocked)
+     그녀 그저 웃음(laugh) → 남자 엉엉(crying)
+     그녀 질색(eww)       → 남자 다시 머쓱하게 긁적 (또 조를 준비)
+   조를수록 그녀 볼과 얼굴이 빨개짐 (= 질척 게이지)
+   · 계속 조르면 (인위)  → 얼굴이 씨뻘게지며 화면이 떨리다 → 쿵! 사랑의 윤리 (lth → lth2 → 메인)
+   · 울고 나서 손 놓고 기다리면 (무위) → 그녀는 떠나고, 가사의 ‘받아주오’가 ‘받아들이오’로
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const stage = $('stage'), shaker = $('shaker'), intro = $('intro'), title = $('title'), lyrics = $('lyrics');
+const woman = $('woman'), womanMove = $('womanMove'), manMove = $('manMove');
+const W_IMG = { eww:$('w_eww'), no:$('w_no'), laugh:$('w_laugh') };
+const g2 = $('g2'), shocked = $('m_shocked'), crying = $('m_crying');
+const lesson = $('lesson'), lessonImg = $('lessonImg');
+const blushL = $('blushL'), blushR = $('blushR'), faceRed = $('faceRed');
+const audio = new Audio(SONG);
+audio.preload = 'auto';
+g2.style.transition = 'opacity .08s linear';
+
+LESSON_PAGES.forEach(src => { const i = new Image(); i.src = src; });   // 미리 불러두기
+
+function fit(){
+  const s = Math.max(innerWidth/2880, innerHeight/1800);
+  stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+
+/* ── 가사: 짧은 줄로 나눠서 여러 칸으로 한 번에 ── */
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const BREAK = /(?<!도대체)\s+(?=나는 |너는 |집에 |이제는 |변명할 |나를 받아주|한 번만 |나의 질문|다시 물어도 |어제 |도대체 |나아아)/g;
+const paras = LYRICS.split('\n').map(s=>s.trim()).filter(Boolean);
+const lines = [];
+paras.forEach((p,i)=>{
+  p.split(BREAK).map(s=>s.trim()).filter(Boolean).forEach(l=>lines.push(l));
+  if (i < paras.length-1) lines.push('');
+});
+let li = 0;
+lyrics.innerHTML = lines.map(l => {
+  if (l === '') return '<div class="line gap"></div>';
+  const h = esc(l)
+    .replace(/(찐득(?:찐득)+)/g, '<span class="key goo">$1</span>')
+    .replace(/(?<![가-힣])(아, 아다+)/g, '<span class="key ada">$1</span>')
+    .replace(/(?<![가-힣])(아, 아)(?![다<가-힣])/g, '<span class="key ah">$1</span>')
+    .replace(/(설레(?:설레)+)/g, '<span class="key sway">$1</span>')
+    .replace(/받아주(시?)오/g, '<span class="ask">받아주$1오</span>');
+  return `<div class="line" data-i="${li++}">${h}</div>`;
+}).join('');
+
+// 가사 누르면 그 부분으로 노래 이동
+lyrics.addEventListener('click', e=>{
+  const el = e.target.closest('.line[data-i]'); if (!el || !started) return;
+  const t = LINE_TIMES[+el.dataset.i]; if (t == null) return;
+  audio.currentTime = t; audio.play().catch(()=>{});
+  el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump');
+});
+
+function fitLyrics(){
+  lyrics.style.columnCount = 'auto'; lyrics.style.height = 'auto';
+  lyrics.style.fontSize = '10px';
+  let maxW = 0;
+  lyrics.querySelectorAll('.line').forEach(el=>{
+    const r = document.createRange(); r.selectNodeContents(el);
+    maxW = Math.max(maxW, r.getBoundingClientRect().width);
+  });
+  const w10 = maxW / 10;
+  const availW = innerWidth - 28, availH = innerHeight * LYRIC_AREA;
+  let size = LYRIC_MAX;
+  for (; size > 7; size -= 0.25){
+    const rows = Math.max(1, Math.floor(availH / (size * LYRIC_LH)));
+    const cols = Math.ceil(lines.length / rows);
+    if (cols * w10 * size + (cols - 1) * 2.2 * size <= availW) break;
+  }
+  const rows = Math.max(1, Math.floor(availH / (size * LYRIC_LH)));
+  lyrics.style.fontSize = size + 'px';
+  lyrics.style.lineHeight = LYRIC_LH;
+  lyrics.style.columnCount = Math.ceil(lines.length / rows);
+  lyrics.style.height = (rows * size * LYRIC_LH) + 'px';
+}
+document.fonts.ready.then(fitLyrics); fitLyrics();
+addEventListener('resize', fitLyrics);
+
+document.querySelectorAll('.scale').forEach(el => el.style.transform = `scale(${PEOPLE_SCALE})`);
+woman.style.transformOrigin = `${2880-(2880-1060)*PEOPLE_SCALE}px ${1800-800*PEOPLE_SCALE}px`;
+
+/* ── 코러스 ── */
+const chorusLines = [...LYRICS.matchAll(/\(([^)]+)\)/g)].map(m => m[1].trim());
+const sing = $('sing');
+let singIdx = -1, singTimer = 0;
+function singLine(i){
+  const text = chorusLines[i % chorusLines.length] || '';
+  sing.className = '';
+  sing.innerHTML = '<span class="note">♪</span>' +
+    [...text].map((ch,k)=>`<span style="animation-delay:${k*0.09}s, ${k*0.09}s">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
+  void sing.offsetWidth; sing.classList.add('on');
+  clearTimeout(singTimer);
+  singTimer = setTimeout(()=> sing.classList.add('out'), CHORUS_HOLD*1000);
+}
+
+/* ── 질척 게이지 = 그녀의 홍조 ──
+   볼(원본 그림 좌표 기준)에 빨간 기운이 점점 번지고, 끝에 가면 얼굴 전체가 씨뻘게짐 */
+const CHEEK_L = [990, 795], CHEEK_R = [1165, 785], FACE = [1075, 775];
+function place(el, [x,y], w, h){ Object.assign(el.style, {left:(x-w/2)+'px', top:(y-h/2)+'px', width:w+'px', height:h+'px'}); }
+place(blushL, CHEEK_L, 150, 95);
+place(blushR, CHEEK_R, 150, 95);
+place(faceRed, FACE, 380, 400);
+let level = 0;   // 0 ~ 1
+function drawBlush(){
+  const e = level * level * (3 - 2*level);                 // 처음엔 은근히, 갈수록 확
+  const cheek = Math.min(1, e * 1.4);
+  blushL.style.opacity = blushR.style.opacity = cheek;
+  const sz = 1 + e * 0.5;                                  // 볼이 번지며 커짐
+  blushL.style.transform = blushR.style.transform = `scale(${sz})`;
+  faceRed.style.opacity = Math.max(0, (e - 0.45) / 0.55) * 0.8;  // 절반 넘으면 얼굴 전체로
+}
+
+/* ── 상태 ── */
+let phase = 'ask';            // ask → cry → (lesson | done)
+let asks = 0, lastAsk = 0, busyUntil = 0, face = 'eww', manFace = 'scratch';
+const FACE_CYCLE = ['eww','no','laugh'];   // 4번째부터 계속 돌아가며 바뀜
+
+function showWoman(k){ face = k; for (const n in W_IMG) W_IMG[n].classList.toggle('hide', n !== k); }
+function restart(el, cls){ el.classList.remove('shake','giggle','flinch','shaking'); void el.offsetWidth; el.classList.add(cls); }
+
+// 남자 반응: scratch(머쓱 긁적) / shocked(깜짝) / crying(엉엉)
+function showMan(k){
+  manFace = k;
+  shocked.classList.toggle('hide', k !== 'shocked');
+  crying.style.transition = k === 'crying' ? 'opacity .9s ease' : 'opacity .25s ease';
+  crying.classList.toggle('hide', k !== 'crying');
+  if (k !== 'scratch') g2.classList.add('hide');
+}
+
+// 그녀 표정 → 남자 반응
+function react(k){
+  showWoman(k);
+  if (k === 'no'){                       // 설레설레 → 깜짝
+    restart(woman,'shake'); restart(lyrics,'shaking');
+    showMan('shocked');
+  }
+  if (k === 'laugh'){                    // 그저 웃음 → 깜짝 → 엉엉
+    restart(woman,'giggle');
+    showMan('shocked');
+    setTimeout(()=>{ if (face === 'laugh' && phase !== 'lesson') showMan('crying'); }, 450);
+  }
+  if (k === 'eww'){                      // 질색 → 다시 머쓱하게 긁적
+    restart(woman,'flinch');
+    showMan('scratch');
+  }
+}
+
+stage.addEventListener('click', ()=>{
+  if (!started || phase === 'done' || phase === 'lesson') return;
+  const now = performance.now() / 1000;
+  lastAsk = now;
+  asks++;
+  level = Math.min(1, level + ASK_ADD);
+
+  if (asks <= 2){
+    react('no');
+    busyUntil = now + 1.5;               // 깜짝했다가 다시 머쓱하게 긁적
+  } else if (asks === 3){
+    react('laugh');
+    phase = 'cry';
+  } else {
+    const i = (FACE_CYCLE.indexOf(face) + 1) % FACE_CYCLE.length;
+    react(FACE_CYCLE[i]);
+  }
+  if (level >= 0.999) showLesson();
+});
+
+/* ── 씨뻘게짐 → 쿵! 사랑의 윤리 (싸구려 커피 인위 결과와 같은 방식) ── */
+let lessonStep = 0, lessonAt = 0;
+function showLesson(){
+  phase = 'lesson';
+  stage.classList.add('done');
+  shaker.style.transform = '';
+  shaker.classList.remove('shake'); void shaker.offsetWidth; shaker.classList.add('shake');   // 탁!
+  setTimeout(()=>{
+    lessonStep = 0;
+    lessonImg.src = LESSON_PAGES[0];
+    setLesson('show');
+    void lesson.offsetWidth;
+    setLesson('show in');                       // 예고 없이 쿵!
+    lessonAt = performance.now();
+  }, 420);
+}
+function setLesson(c){ lesson.className = c; lessonImg.className = c; document.body.classList.toggle('reading', c.includes('in')); }
+function lessonClick(){
+  if (performance.now() - lessonAt < 1000) return;      // 실수로 바로 넘어가지 않게
+  lessonStep++;
+  if (lessonStep < LESSON_PAGES.length){
+    lessonImg.className = 'show in swap';               // 스르르 다음 장
+    setTimeout(()=>{ lessonImg.src = LESSON_PAGES[lessonStep]; lessonImg.className = 'show in back'; lessonAt = performance.now(); }, 450);
+  } else {
+    setLesson('show out');                              // 스르르 메인으로
+    setTimeout(()=>{ setLesson(''); }, 1400);
+    reset();
+  }
+}
+lesson.addEventListener('click', lessonClick);
+lessonImg.addEventListener('click', lessonClick);
+function reset(){
+  phase = 'ask'; asks = 0; level = 0; busyUntil = 0;
+  stage.classList.remove('done');
+  woman.classList.remove('leave','shake','giggle','flinch');
+  showWoman('eww'); showMan('scratch');
+}
+
+/* ── 무위: 손 놓고 기다리면 → 받아들이오 ── */
+function letGo(){
+  phase = 'done';
+  stage.classList.add('done');
+  woman.classList.add('leave');
+  const asksEls = lyrics.querySelectorAll('.ask');
+  asksEls.forEach(el => el.classList.add('fade'));
+  setTimeout(()=>{
+    asksEls.forEach(el => {
+      el.textContent = el.textContent.includes('시') ? '받아들이시오' : '받아들이오';
+      el.classList.remove('fade');
+    });
+  }, 600);
+}
+
+/* ── 매 프레임 ── */
+let prevNow = performance.now()/1000;
+function loop(){
+  const t = audio.currentTime;
+  const now = performance.now() / 1000, dt = Math.min(.1, now - prevNow); prevNow = now;
+  const beat = t * BPM / 60;
+  const inBeat = beat - Math.floor(beat);
+
+  // 남자: 고백 중엔 머쓱하게 긁적 (4박마다 쓱–쓱)
+  if (phase === 'ask' && now > busyUntil && manFace === 'shocked') showMan('scratch');
+  if (manFace === 'scratch' && now > busyUntil){
+    const step = Math.floor(beat * 2) % 8;
+    g2.classList.toggle('hide', !(step === 1 || step === 3));
+    manMove.style.transform = `translateY(${-Math.sin(inBeat*Math.PI)*3}px)`;
+  } else if (manFace === 'crying'){
+    manMove.style.transform = `translateY(${Math.max(0, Math.sin(now*5.5))*3}px)`;
+  } else manMove.style.transform = '';
+
+  // 여자: 사람처럼 미세한 떨림 (웃을 땐 멈춤)
+  if (face !== 'laugh'){
+    const amp = 0.35 + 0.65 * Math.max(0, Math.sin(now*0.9) * Math.sin(now*1.7 + 1));
+    const x = (Math.sin(now*55) + 0.6*Math.sin(now*83 + 2) + 0.3*Math.sin(now*127)) * 0.9 * amp;
+    const y = (Math.sin(now*61 + 1) * 0.5 + Math.sin(now*0.6)*1.5) * amp;
+    const r = Math.sin(now*47 + .5) * 0.08 * amp;
+    womanMove.style.transformOrigin = '1060px 1300px';
+    womanMove.style.transform = `translate(${x}px,${y}px) rotate(${r}deg)`;
+  } else womanMove.style.transform = '';
+
+  // 질척 게이지(홍조): 가만히 있으면 서서히 식음 / 많이 빨개지면 화면이 부르르
+  if (phase === 'ask' || phase === 'cry'){
+    if (now - lastAsk > 1.5) level = Math.max(0, level - ASK_DECAY * dt);
+    const q = Math.max(0, (level - SHAKE_FROM) / (1 - SHAKE_FROM));
+    shaker.style.transform = q > 0 ? `translate(${(Math.random()-.5)*q*0.5}%, ${(Math.random()-.5)*q*0.4}%)` : '';
+  } else if (phase === 'done'){
+    level = Math.max(0, level - 0.3 * dt);
+  }
+  drawBlush();
+
+  // 울고 나서 손 놓고 기다리면 → 받아들이오
+  if (phase === 'cry' && now - lastAsk > LET_GO_SEC) letGo();
+
+  // 코러스 언니들: C1 ↔ C2 (평소 2박, 코러스 땐 박마다) + 코러스 글자
+  let ci = -1;
+  CHORUS_TIMES.forEach((s,i)=>{ if (t >= s && t < s + CHORUS_HOLD) ci = i; });
+  const flip = ci >= 0 ? Math.floor(beat) % 2 === 0 : Math.floor(beat / 2) % 2 === 0;
+  $('c1').classList.toggle('hide', flip);
+  $('c2').classList.toggle('hide', !flip);
+  if (ci !== singIdx){ singIdx = ci; if (ci >= 0) singLine(ci); }
+
+  requestAnimationFrame(loop);
+}
+
+// K : 지금 노래 시간 콘솔(F12)에 찍기 — 가사·코러스 시간 맞출 때
+const marks = [];
+addEventListener('keydown', e=>{
+  if (e.key.toLowerCase() === 'k' && started){
+    marks.push(+audio.currentTime.toFixed(2));
+    console.log('K', marks.length + '번째:', audio.currentTime.toFixed(2), '→', JSON.stringify(marks));
+  }
+});
+
+/* ── 시작 ── */
+let started = false;
+intro.addEventListener('click', ()=>{
+  if (started) return; started = true;
+  intro.classList.add('gone');
+  title.classList.add('show');
+  lyrics.classList.add('show');
+  audio.loop = true;
+  audio.play().catch(()=>{});
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>
